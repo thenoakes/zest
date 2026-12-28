@@ -64,7 +64,7 @@ enum CaretLocator {
         }
         if let start, let cursor, let pane = start.wezterm {
             // The grid does not fill the window, so the fallback below would be wrong.
-            return wezTermCaret(for: app, window: focused, pane: pane, start: start, cursor: cursor)
+            return wezTermCaret(window: focused, pane: pane, start: start, cursor: cursor)
         }
         if let start, let cursor, let frame = frame(of: focused), frame.width > 0, frame.height > 0 {
             let rect = gridCaret(in: frame, start: start, cursor: cursor, font: font(of: focused))
@@ -76,19 +76,33 @@ enum CaretLocator {
 
     // MARK: - WezTerm
 
-    private static var wezTermLayout: (start: ShellProtocol.GridPosition, layout: WezTermLayout)?
+    /// The last layout read, and the line it was read for. Used on the main thread only.
+    private static var wezTermLayout: (start: ShellProtocol.GridPosition, layout: WezTermLayout?)?
 
-    static func forgetWezTermLayout() { wezTermLayout = nil }
+    static func hasWezTermLayout(for start: ShellProtocol.GridPosition) -> Bool { wezTermLayout?.start == start }
+
+    /// Asks WezTerm for its layout in the background: it takes about 10 ms, or up to the
+    /// timeout when WezTerm hangs. Calls `done` on the main thread, also when it failed.
+    static func loadWezTermLayout(
+        for app: NSRunningApplication, start: ShellProtocol.GridPosition, pane: ShellProtocol.WezTermPane,
+        done: @escaping @MainActor () -> Void
+    ) {
+        let program = app.executableURL?.deletingLastPathComponent().appendingPathComponent("wezterm").path
+        DispatchQueue.global(qos: .userInteractive).async {
+            let layout = program.flatMap { readWezTermLayout($0, pane) }
+            DispatchQueue.main.async {
+                wezTermLayout = (start, layout)
+                done()
+            }
+        }
+    }
 
     private static func wezTermCaret(
-        for app: NSRunningApplication, window: AXUIElement, pane: ShellProtocol.WezTermPane,
+        window: AXUIElement, pane: ShellProtocol.WezTermPane,
         start: ShellProtocol.GridPosition, cursor: Int
     ) -> Caret? {
         guard var content = frame(of: window) else { return nil }
-        if wezTermLayout?.start != start {
-            wezTermLayout = readWezTermLayout(app, pane).map { (start, $0) }
-        }
-        guard let layout = wezTermLayout?.layout else {
+        guard let known = wezTermLayout, known.start == start, let layout = known.layout else {
             Log.popup.debug("wezterm: no layout for pane \(pane.id)")
             return nil
         }
@@ -110,9 +124,7 @@ enum CaretLocator {
         return Caret(rect: toCocoa(rect), cellWidth: rect.width)
     }
 
-    /// Takes about 10 ms.
-    private static func readWezTermLayout(_ app: NSRunningApplication, _ pane: ShellProtocol.WezTermPane) -> WezTermLayout? {
-        guard let program = app.executableURL?.deletingLastPathComponent().appendingPathComponent("wezterm").path else { return nil }
+    private static func readWezTermLayout(_ program: String, _ pane: ShellProtocol.WezTermPane) -> WezTermLayout? {
         let result = ProcessShellRunner().run(
             .argv(["WEZTERM_UNIX_SOCKET=\(pane.socket)", program, "cli", "--no-auto-start", "list", "--format", "json"]),
             cwd: "/", timeout: 0.5)

@@ -98,7 +98,7 @@ The socket file is created with mode `0600` in a folder only you can read.
   hidden text area, which sits on the cursor. Ghostty exposes its text but not where the cursor is,
   so there the shell reports the cursor's row and column (see below) and the app turns them into a
   point using the size of the terminal view and of its grid. WezTerm exposes only its window, so
-  there the app also runs `wezterm cli list` when the popup opens, to learn the size of a cell and
+  there the app also runs `wezterm cli list` in the background when the popup opens, to learn the size of a cell and
   where the pane is among the splits. WezTerm doesn't say how tall its tab bar and padding are, so
   the popup can open up to about a row and a half lower than in other terminals.
 - **`PopupController`** shows a borderless, non-activating `NSPanel` under the cursor (or above it

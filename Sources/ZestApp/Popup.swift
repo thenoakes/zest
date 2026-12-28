@@ -75,7 +75,28 @@ final class PopupController {
     private var missedTicks = 0
     private var shown: (state: CompletionController.State, width: CGFloat, window: CaretLocator.Window)?
 
+    // In WezTerm: what to show once its layout is known.
+    private var waiting: (state: CompletionController.State, width: CGFloat)?
+    private var loadingLayout = false
+
+    /// Reads WezTerm's layout, then shows the newest state that came in meanwhile.
+    private func showAfterLayout(_ state: CompletionController.State, width: CGFloat, front: NSRunningApplication,
+                                 start: ShellProtocol.GridPosition, pane: ShellProtocol.WezTermPane) {
+        waiting = (state, width)
+        guard !loadingLayout else { return }
+        loadingLayout = true
+        CaretLocator.loadWezTermLayout(for: front, start: start, pane: pane) { [weak self] in
+            guard let self else { return }
+            self.loadingLayout = false
+            guard let (state, width) = self.waiting else { return }  // Closed while we waited.
+            self.waiting = nil
+            // Another line may have started meanwhile; then the layout has to be read again.
+            self.show(state, width: width, layoutIsFresh: state.start == start)
+        }
+    }
+
     func hide() {
+        waiting = nil
         stopFollowing()
         if panel.isVisible {
             panel.orderOut(nil)
@@ -131,7 +152,7 @@ final class PopupController {
         show(shown.state, width: shown.width)
     }
 
-    func show(_ state: CompletionController.State, width: CGFloat) {
+    func show(_ state: CompletionController.State, width: CGFloat, layoutIsFresh: Bool = false) {
         guard state.visible, !state.items.isEmpty, let front = NSWorkspace.shared.frontmostApplication else {
             hide()
             return
@@ -143,7 +164,11 @@ final class PopupController {
             return
         }
         // Splits, tabs and the font size may have changed while the popup was closed.
-        if !panel.isVisible { CaretLocator.forgetWezTermLayout() }
+        if !layoutIsFresh, let start = state.start, let pane = start.wezterm,
+           !panel.isVisible || !CaretLocator.hasWezTermLayout(for: start) {
+            showAfterLayout(state, width: width, front: front, start: start, pane: pane)
+            return
+        }
         guard let caret = CaretLocator.caret(for: front, start: state.start, cursor: state.line?.cursor) else {
             Log.popup.debug("hidden: no text cursor found in \(bundle, privacy: .public)")
             hide()
