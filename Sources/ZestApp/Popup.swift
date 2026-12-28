@@ -142,6 +142,8 @@ final class PopupController {
             hide()
             return
         }
+        // Splits, tabs and the font size may have changed while the popup was closed.
+        if !panel.isVisible { CaretLocator.forgetWezTermLayout() }
         guard let caret = CaretLocator.caret(for: front, start: state.start, cursor: state.line?.cursor) else {
             Log.popup.debug("hidden: no text cursor found in \(bundle, privacy: .public)")
             hide()
@@ -184,6 +186,7 @@ final class PopupController {
         case "Apple_Terminal": return bundle == "com.apple.Terminal"
         case "iTerm.app": return bundle == "com.googlecode.iterm2"
         case "rex": return bundle == "com.superlogical.rex"
+        case "WezTerm": return bundle == "com.github.wez.wezterm"
         case "tern": return bundle == "so.stencil.tern"
         case "vscode": return bundle == "com.microsoft.VSCode" || bundle.hasPrefix("com.todesktop.")
             || bundle == "com.vscodium" || bundle == "com.microsoft.VSCodeInsiders"

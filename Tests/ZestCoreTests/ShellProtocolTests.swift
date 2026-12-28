@@ -39,6 +39,8 @@ import Testing
         // Without the cursor field, the position is where the line starts.
         #expect(ShellProtocol.parse(Substring("pos\(s)a\(s)1\(s)1\(s)24\(s)80")) ==
             .position(session: "a", .init(row: 1, column: 1, rows: 24, columns: 80, cursor: 0)))
+        #expect(ShellProtocol.parse(Substring("pos\(s)a\(s)1\(s)1\(s)24\(s)80\(s)0\(s)3\(s)/sock")) ==
+            .position(session: "a", .init(row: 1, column: 1, rows: 24, columns: 80, cursor: 0, wezterm: .init(id: 3, socket: "/sock"))))
         #expect(ShellProtocol.parse(Substring("pos\(s)a\(s)0\(s)1\(s)24\(s)80")) == nil)
         #expect(ShellProtocol.parse(Substring("pos\(s)a\(s)1\(s)1\(s)24")) == nil)
     }

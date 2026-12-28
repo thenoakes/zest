@@ -30,7 +30,7 @@ typeset -g _zest_histno=""
 # The $PATH the app knows; empty when it has to be told.
 typeset -g _zest_sent_path=""
 typeset -g _zest_ask_position=0
-[[ "$TERM_PROGRAM" == ghostty || "$TERM_PROGRAM" == rex || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
+[[ "$TERM_PROGRAM" == ghostty || "$TERM_PROGRAM" == rex || "$TERM_PROGRAM" == WezTerm || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
 typeset -gx ZEST_SESSION="$$-$RANDOM"
 
 # Settings written by Zest.app.
@@ -147,7 +147,7 @@ _zest_redraw() {
   _zest_line && _zest_write "line"$'\x1f'"$REPLY"
 }
 
-# Terminals that don't tell macOS where their text cursor is (Ghostty, Rex) get asked
+# Terminals that don't tell macOS where their text cursor is (Ghostty, Rex, WezTerm) get asked
 # directly with CSI 6n: when you start typing a line, and when the window size
 # changes. Keys typed while we wait for the answer are put back.
 typeset -g _zest_where_size=""
@@ -163,7 +163,10 @@ _zest_where() {
   done
   if [[ $reply == (#b)(*)$'\e['([0-9]##)';'([0-9]##)R ]]; then
     [[ -n "${match[1]}" ]] && zle -U "${match[1]}"
-    _zest_write "pos"$'\x1f'"$ZEST_SESSION"$'\x1f'"${match[2]}"$'\x1f'"${match[3]}"$'\x1f'"$LINES"$'\x1f'"$COLUMNS"$'\x1f'"$1"
+    local pane=""
+    # In WezTerm the app also needs the pane, to find it among the splits.
+    [[ "$TERM_PROGRAM" == WezTerm && -n "$WEZTERM_PANE" ]] && pane=$'\x1f'"$WEZTERM_PANE"$'\x1f'"$WEZTERM_UNIX_SOCKET"
+    _zest_write "pos"$'\x1f'"$ZEST_SESSION"$'\x1f'"${match[2]}"$'\x1f'"${match[3]}"$'\x1f'"$LINES"$'\x1f'"$COLUMNS"$'\x1f'"$1$pane"
   elif [[ -n "$reply" ]]; then
     zle -U "$reply"
   fi

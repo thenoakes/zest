@@ -40,7 +40,7 @@ terminal. The price is that only zsh is supported.
    the line and cursor).
 3. **Ghost text.** The grey rest-of-the-line suggestion comes from zsh's own `$history`, in the shell,
    without the app.
-4. **Cursor position, in Ghostty only** (or with `ZEST_ASK_POSITION=1`). When you start typing a
+4. **Cursor position, in Ghostty, Rex and WezTerm only** (or with `ZEST_ASK_POSITION=1`). When you start typing a
    line, and after the window size changes, it asks the terminal where the cursor is (`CSI 6n`)
    and sends the answer as `pos`. Keys typed while it waits for the answer are put back with
    `zle -U`.
@@ -62,7 +62,7 @@ One message per line. Fields are separated by `U+001F`; newlines inside the comm
 | zsh | `key` | sequence number, `tab`/`shift-tab`/`up`/`down`/`enter`/`escape`/`search` (Ctrl-R), session id, folder, cursor, line |
 | zsh | `end` | session id (the line was run, cancelled or taken from the history) |
 | zsh | `exec` | session id, command (for history suggestions) |
-| zsh | `pos` | session id, row, column, rows, columns, cursor index at that moment (Ghostty only) |
+| zsh | `pos` | session id, row, column, rows, columns, cursor index at that moment, and in WezTerm `$WEZTERM_PANE` and `$WEZTERM_UNIX_SOCKET` (only in terminals that are asked for the cursor) |
 | app | `r` | sequence number, `pass` / `ok` / `set` / `recall` (a line from the history), [cursor, line] — the answer to `key` |
 
 The socket file is created with mode `0600` in a folder only you can read.
@@ -97,7 +97,10 @@ The socket file is created with mode `0600` in a folder only you can read.
   accessibility tree only after `AXManualAccessibility` is set; the focused element is then xterm.js'
   hidden text area, which sits on the cursor. Ghostty exposes its text but not where the cursor is,
   so there the shell reports the cursor's row and column (see below) and the app turns them into a
-  point using the size of the terminal view and of its grid.
+  point using the size of the terminal view and of its grid. WezTerm exposes only its window, so
+  there the app also runs `wezterm cli list` when the popup opens, to learn the size of a cell and
+  where the pane is among the splits. WezTerm doesn't say how tall its tab bar and padding are, so
+  the popup can open up to about a row and a half lower than in other terminals.
 - **`PopupController`** shows a borderless, non-activating `NSPanel` under the cursor (or above it
   near the bottom of the screen), aligned with the start of the word. The panel never takes keyboard
   focus. It is only shown while the terminal that sent the line is the frontmost app. While it is

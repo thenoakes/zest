@@ -45,7 +45,7 @@ small native app instead of a web view with a terminal proxy in front of every s
 
 - macOS 14 Sonoma or later, on Apple silicon (M1 or newer)
 - **zsh**, the default macOS shell. bash and fish are not supported.
-- Terminal.app, iTerm2, Ghostty, Rex, Tern, VS Code or Cursor. Other terminals work if they report the text
+- Terminal.app, iTerm2, Ghostty, WezTerm, Rex, Tern, VS Code or Cursor. Other terminals work if they report the text
   cursor through macOS Accessibility.
 
 ## Install
@@ -226,10 +226,10 @@ cloud service, and it does not wrap your terminal in a proxy.
 
 ### Which terminals does it work in?
 
-Terminal.app, iTerm2, Ghostty, Rex, Tern, VS Code and Cursor are tested. Other terminals work if they report
+Terminal.app, iTerm2, Ghostty, WezTerm, Rex, Tern, VS Code and Cursor are tested. Other terminals work if they report
 the position of the text cursor through macOS Accessibility. For one that doesn't, add
 `export ZEST_ASK_POSITION=1` before the zest lines in `~/.zshrc`: the shell then asks the terminal
-where the cursor is, as it does in Ghostty and Rex.
+where the cursor is, as it does in Ghostty, WezTerm and Rex.
 Reports for other terminals are welcome in [issues](https://github.com/rostik32/zest/issues).
 
 ### Does it support bash or fish, or Intel Macs?
@@ -262,7 +262,7 @@ Ideas, not promises. Help is welcome with any of them; for something big, say hi
   commands. When zest has no spec for a command, it can show what zsh's own completion offers, in
   the same popup.
 - **More terminals.** Terminals that don't tell macOS where their cursor is could be asked by the
-  shell automatically, as Ghostty is now, so WezTerm, kitty and Alacritty work without setup
+  shell automatically, as Ghostty is now, so kitty and Alacritty work without setup
   ([#18](https://github.com/rostik32/zest/issues/18)). The terminal in JetBrains IDEs needs a
   look of its own. Warp can't be supported: it edits the command line itself instead of zsh.
 - **Works with your zsh setup.** Check and document zest with oh-my-zsh, powerlevel10k,

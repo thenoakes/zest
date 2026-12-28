@@ -29,19 +29,33 @@ public enum ShellProtocol {
         public var rows: Int
         public var columns: Int
         public var cursor: Int
+        /// The shell's pane, in WezTerm.
+        public var wezterm: WezTermPane?
 
-        public init(row: Int, column: Int, rows: Int, columns: Int, cursor: Int = 0) {
+        public init(row: Int, column: Int, rows: Int, columns: Int, cursor: Int = 0, wezterm: WezTermPane? = nil) {
             self.row = row
             self.column = column
             self.rows = rows
             self.columns = columns
             self.cursor = cursor
+            self.wezterm = wezterm
         }
 
         /// The 0-based row and column of buffer index `index` (one cell per character).
         public func cell(at index: Int) -> (row: Int, column: Int) {
             let linear = max(0, (row - 1) * columns + (column - 1) + index - cursor)
             return (linear / columns, linear % columns)
+        }
+    }
+
+    /// `$WEZTERM_PANE` and `$WEZTERM_UNIX_SOCKET`: what to ask `wezterm cli` about.
+    public struct WezTermPane: Equatable, Sendable {
+        public var id: Int
+        public var socket: String
+
+        public init(id: Int, socket: String) {
+            self.id = id
+            self.socket = socket
         }
     }
 
@@ -112,7 +126,8 @@ public enum ShellProtocol {
             guard let row = Int(f[2]), let column = Int(f[3]), let rows = Int(f[4]), let columns = Int(f[5]),
                   row > 0, column > 0, rows > 0, columns > 0 else { return nil }
             let cursor = f.count >= 7 ? Int(f[6]) ?? 0 : 0
-            return .position(session: f[1], GridPosition(row: row, column: column, rows: rows, columns: columns, cursor: cursor))
+            let pane = f.count >= 9 ? Int(f[7]).map { WezTermPane(id: $0, socket: f[8]) } : nil
+            return .position(session: f[1], GridPosition(row: row, column: column, rows: rows, columns: columns, cursor: cursor, wezterm: pane))
         case "exec" where f.count >= 3:
             return .exec(session: f[1], command: decodeNewlines(f[2...].joined(separator: String(fieldSeparator))))
         default:

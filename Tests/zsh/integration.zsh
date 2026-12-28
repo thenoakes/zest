@@ -154,6 +154,7 @@ check_position() {
 }
 check_position "position query keeps typed-ahead keys" "ZEST_ASK_POSITION=1" 5 3
 check_position "TERM_PROGRAM=rex queries cursor position" "TERM_PROGRAM=rex" 6 4
+check_position "TERM_PROGRAM=WezTerm queries cursor position" "TERM_PROGRAM=WezTerm WEZTERM_PANE=3 WEZTERM_UNIX_SOCKET=/s" 7 5
 
 zpty -d z 2>/dev/null
 (( failures == 0 )) && print "all zsh tests passed" || print "$failures zsh test(s) failed"

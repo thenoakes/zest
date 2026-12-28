@@ -15,6 +15,8 @@ enum Log {
 ///   the insertion point.
 /// - Ghostty's text area has no bounds for text ranges; the shell asks Ghostty where the cursor
 ///   is (CSI 6n) and we place it on the terminal's grid.
+/// - WezTerm exposes only its window. The shell asks for the cursor as in Ghostty, and
+///   `wezterm cli` says where the pane is in the window.
 /// - VS Code and Cursor (Electron, xterm.js) only build their accessibility tree when
 ///   asked to via `AXManualAccessibility`. The focused element is then xterm's hidden
 ///   text area, which xterm keeps on top of the cursor for input methods.
@@ -60,12 +62,61 @@ enum CaretLocator {
         if let frame = frame(of: focused), isUsable(frame), frame.height < 80 {
             return Caret(rect: toCocoa(frame), cellWidth: frame.width > 2 && frame.width < 40 ? frame.width : nil)
         }
+        if let start, let cursor, let pane = start.wezterm {
+            // The grid does not fill the window, so the fallback below would be wrong.
+            return wezTermCaret(for: app, window: focused, pane: pane, start: start, cursor: cursor)
+        }
         if let start, let cursor, let frame = frame(of: focused), frame.width > 0, frame.height > 0 {
             let rect = gridCaret(in: frame, start: start, cursor: cursor, font: font(of: focused))
             Log.popup.debug("grid caret: \(start.row),\(start.column) at \(start.cursor) of \(start.rows)x\(start.columns), cursor \(cursor) -> \(rect.debugDescription, privacy: .public)")
             if isUsable(rect) { return Caret(rect: toCocoa(rect), cellWidth: rect.width) }
         }
         return nil
+    }
+
+    // MARK: - WezTerm
+
+    private static var wezTermLayout: (start: ShellProtocol.GridPosition, layout: WezTermLayout)?
+
+    static func forgetWezTermLayout() { wezTermLayout = nil }
+
+    private static func wezTermCaret(
+        for app: NSRunningApplication, window: AXUIElement, pane: ShellProtocol.WezTermPane,
+        start: ShellProtocol.GridPosition, cursor: Int
+    ) -> Caret? {
+        guard var content = frame(of: window) else { return nil }
+        if wezTermLayout?.start != start {
+            wezTermLayout = readWezTermLayout(app, pane).map { (start, $0) }
+        }
+        guard let layout = wezTermLayout?.layout else {
+            Log.popup.debug("wezterm: no layout for pane \(pane.id)")
+            return nil
+        }
+        // The close button is centered in the title bar; without one there is no title bar.
+        let fullScreen: Bool = attribute(window, "AXFullScreen") ?? false
+        if !fullScreen, let button: AXUIElement = attribute(window, kAXCloseButtonAttribute), let close = frame(of: button) {
+            let titleBar = 2 * (close.midY - content.minY)
+            content.origin.y += titleBar
+            content.size.height -= titleBar
+        }
+        let middle = toCocoa(content)
+        let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: middle.midX, y: middle.midY)) } ?? NSScreen.main
+        guard let rect = layout.caret(in: content, scale: Double(screen?.backingScaleFactor ?? 2), start: start, cursor: cursor),
+              isUsable(rect)
+        else {
+            Log.popup.debug("wezterm: the shell's grid \(start.rows)x\(start.columns) is not pane \(pane.id)'s \(layout.rows)x\(layout.columns)")
+            return nil
+        }
+        return Caret(rect: toCocoa(rect), cellWidth: rect.width)
+    }
+
+    /// Takes about 10 ms.
+    private static func readWezTermLayout(_ app: NSRunningApplication, _ pane: ShellProtocol.WezTermPane) -> WezTermLayout? {
+        guard let program = app.executableURL?.deletingLastPathComponent().appendingPathComponent("wezterm").path else { return nil }
+        let result = ProcessShellRunner().run(
+            .argv(["WEZTERM_UNIX_SOCKET=\(pane.socket)", program, "cli", "--no-auto-start", "list", "--format", "json"]),
+            cwd: "/", timeout: 0.5)
+        return WezTermLayout(json: result.stdout, pane: pane.id)
     }
 
     /// Ghostty's terminal grid starts after a small padding at the top left (2 points by
